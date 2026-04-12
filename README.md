@@ -47,7 +47,7 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-2. Open your browser at `http://localhost:8501`
+2. Open your browser at https://aismartstudygit-hbjjcmdir6s2oueuheqrgg.streamlit.app/
 
 3. Upload PDF or TXT files using the sidebar
 
