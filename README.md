@@ -1,6 +1,7 @@
 # Smart Study Assistant
 
 An Agentic AI-powered study assistant with optional Endee vector database integration for document-based Q&A, with fallback to LLM generation when no relevant context is found.
+<img width="1906" height="938" alt="Screenshot 2026-04-12 192037" src="https://github.com/user-attachments/assets/6d6d81e9-6885-4f4f-bba6-d3a8afeb0a46" />
 
 ## Project Structure
 
