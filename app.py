@@ -830,10 +830,54 @@ def main():
             unsafe_allow_html=True,
         )
 
+    # Ask AI Section (Main Feature)
+    st.markdown(
+        """
+        <div class="icon-header">
+            <span class="icon">💬</span>
+            <h2>Ask Questions About Your Documents</h2>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # Display chat history
+    for msg in st.session_state.chat_history:
+        if msg["role"] == "user":
+            st.markdown(
+                f"<div class='feature-card'><strong>👤 You:</strong> {msg['content']}</div>",
+                unsafe_allow_html=True,
+            )
+        else:
+            source = msg.get("source", "LLM")
+            score = msg.get("score", 0)
+            source_icon = "🤖" if source == "LLM" else "📚"
+            st.markdown(
+                f"<div class='feature-card'><strong>{source_icon} Assistant ({source})</strong><br>{msg['content']}</div>",
+                unsafe_allow_html=True,
+            )
+
+    user_input = st.chat_input("💭 Ask about your documents...")
+
+    if user_input:
+        st.session_state.chat_history.append({"role": "user", "content": user_input})
+        with st.spinner("🤔 Thinking..."):
+            response, source, score = agent.query(user_input)
+        st.session_state.chat_history.append(
+            {
+                "role": "assistant",
+                "content": response,
+                "source": source,
+                "score": score,
+            }
+        )
+        st.rerun()
+
+    st.divider()
+
     # Tabs for different features
     tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
         [
-            "💬 Ask AI",
             "📝 Notes",
             "🗂️ Flashcards",
             "❓ Quiz",
@@ -1080,63 +1124,62 @@ def main():
             st.session_state.uploaded_files_status = {}
             st.success("✅ All data cleared!")
 
-    # Tab 1: Ask AI
-    with tab1:
-        st.markdown(
-            """
+    # Ask AI Section
+    st.markdown(
+        """
         <div class="icon-header">
             <span class="icon">💬</span>
-            <h2>Ask Questions</h2>
+            <h2>Ask Questions About Your Documents</h2>
         </div>
         """,
-            unsafe_allow_html=True,
+        unsafe_allow_html=True,
+    )
+
+    for msg in st.session_state.chat_history:
+        if msg["role"] == "user":
+            st.markdown(
+                f"<div class='feature-card'><strong>👤 You:</strong> {msg['content']}</div>",
+                unsafe_allow_html=True,
+            )
+        else:
+            source = msg.get("source", "LLM")
+            score = msg.get("score", 0)
+            source_icon = "🤖" if source == "LLM" else "📚"
+            st.markdown(
+                f"<div class='feature-card'><strong>{source_icon} Assistant ({source})</strong><br>{msg['content']}</div>",
+                unsafe_allow_html=True,
+            )
+
+    user_input = st.chat_input("💭 Ask about your documents...")
+
+    if user_input:
+        st.session_state.chat_history.append({"role": "user", "content": user_input})
+        with st.spinner("🤔 Thinking..."):
+            response, source, score = agent.query(user_input)
+        st.session_state.chat_history.append(
+            {
+                "role": "assistant",
+                "content": response,
+                "source": source,
+                "score": score,
+            }
         )
+        st.rerun()
 
-        for msg in st.session_state.chat_history:
-            if msg["role"] == "user":
-                st.markdown(
-                    f"<div class='feature-card'><strong>👤 You:</strong> {msg['content']}</div>",
-                    unsafe_allow_html=True,
-                )
-            else:
-                source = msg.get("source", "LLM")
-                score = msg.get("score", 0)
-                source_icon = "🤖" if source == "LLM" else "📚"
-                st.markdown(
-                    f"<div class='feature-card'><strong>{source_icon} Assistant ({source})</strong><br>{msg['content']}</div>",
-                    unsafe_allow_html=True,
-                )
+    st.divider()
 
-        user_input = st.chat_input("💭 Ask about your documents...")
+    # Tabs for different features
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(
+        [
+            "📝 Notes",
+            "🗂️ Flashcards",
+            "❓ Quiz",
+            "📋 Summary",
+            "💡 Concepts",
+        ]
+    )
 
-        if user_input:
-            st.session_state.chat_history.append(
-                {"role": "user", "content": user_input}
-            )
-            with st.spinner("🤔 Thinking..."):
-                with st.empty():
-                    st.markdown(
-                        """
-                    <div class="progress-container">
-                        <div class="progress-bar"></div>
-                    </div>
-                    <p class="loading-message">Searching knowledge base...</p>
-                    """,
-                        unsafe_allow_html=True,
-                    )
-                    response, source, score = agent.query(user_input)
-            st.session_state.chat_history.append(
-                {
-                    "role": "assistant",
-                    "content": response,
-                    "source": source,
-                    "score": score,
-                }
-            )
-            st.rerun()
-
-    # Tab 2: Notes
-    with tab2:
+    with tab1:
         st.markdown(
             """
         <div class="icon-header">
@@ -1178,7 +1221,7 @@ def main():
                 st.rerun()
 
     # Tab 3: Flashcards
-    with tab3:
+    with tab2:
         st.markdown(
             """
         <div class="icon-header">
@@ -1250,7 +1293,7 @@ def main():
             )
 
     # Tab 4: Quiz
-    with tab4:
+    with tab3:
         st.markdown(
             """
         <div class="icon-header">
@@ -1305,7 +1348,7 @@ def main():
             )
 
     # Tab 5: Summary
-    with tab5:
+    with tab4:
         st.markdown(
             """
         <div class="icon-header">
@@ -1354,7 +1397,7 @@ def main():
             )
 
     # Tab 6: Concepts
-    with tab6:
+    with tab5:
         st.markdown(
             """
         <div class="icon-header">
