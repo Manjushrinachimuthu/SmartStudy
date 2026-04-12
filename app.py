@@ -876,7 +876,7 @@ def main():
     st.divider()
 
     # Tabs for different features
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(
         [
             "📝 Notes",
             "🗂️ Flashcards",
