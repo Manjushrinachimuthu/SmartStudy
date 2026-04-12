@@ -841,23 +841,7 @@ def main():
         unsafe_allow_html=True,
     )
 
-    # Display chat history
-    for msg in st.session_state.chat_history:
-        if msg["role"] == "user":
-            st.markdown(
-                f"<div class='feature-card'><strong>👤 You:</strong> {msg['content']}</div>",
-                unsafe_allow_html=True,
-            )
-        else:
-            source = msg.get("source", "LLM")
-            score = msg.get("score", 0)
-            source_icon = "🤖" if source == "LLM" else "📚"
-            st.markdown(
-                f"<div class='feature-card'><strong>{source_icon} Assistant ({source})</strong><br>{msg['content']}</div>",
-                unsafe_allow_html=True,
-            )
-
-    user_input = st.chat_input("💭 Ask about your documents...")
+    user_input = st.chat_input("💭 Ask about your documents...", key="ask_ai_input")
 
     if user_input:
         st.session_state.chat_history.append({"role": "user", "content": user_input})
@@ -1149,22 +1133,6 @@ def main():
                 f"<div class='feature-card'><strong>{source_icon} Assistant ({source})</strong><br>{msg['content']}</div>",
                 unsafe_allow_html=True,
             )
-
-    user_input = st.chat_input("💭 Ask about your documents...")
-
-    if user_input:
-        st.session_state.chat_history.append({"role": "user", "content": user_input})
-        with st.spinner("🤔 Thinking..."):
-            response, source, score = agent.query(user_input)
-        st.session_state.chat_history.append(
-            {
-                "role": "assistant",
-                "content": response,
-                "source": source,
-                "score": score,
-            }
-        )
-        st.rerun()
 
     st.divider()
 
