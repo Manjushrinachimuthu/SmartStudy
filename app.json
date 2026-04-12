@@ -1,0 +1,4 @@
+{
+  "name": "smart-study-ai",
+  "requirements": ["streamlit", "faiss-cpu", "sentence-transformers", "pypdf", "python-dotenv", "numpy"]
+}
