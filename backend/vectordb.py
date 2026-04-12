@@ -5,6 +5,8 @@ Vector database module using FAISS for efficient similarity search.
 import faiss
 import numpy as np
 from typing import List, Tuple, Optional
+import requests
+import json
 
 
 class VectorDatabase:
@@ -59,7 +61,7 @@ class VectorDatabase:
         Returns:
             Tuple of (list of text chunks, list of similarity scores).
         """
-        if self.index.ntotal == 0:
+        if self.index is None or self.index.ntotal == 0:
             return [], []
 
         # Normalize query embedding
@@ -117,3 +119,201 @@ class VectorDatabase:
         print(
             f"Loaded index from {index_path} and {len(self.text_chunks)} texts from {texts_path}"
         )
+
+
+class EndeeVectorDatabase:
+    """Endee server-based vector database for storing and retrieving text embeddings."""
+
+    def __init__(
+        self,
+        embedding_dim: int,
+        server_url: str = "http://localhost:8080",
+        index_name: str = "smartstudy_index",
+        auth_token: str = None,
+    ):
+        """
+        Initialize the Endee vector database client.
+
+        Args:
+            embedding_dim: Dimension of the embedding vectors.
+            server_url: URL of the Endee server.
+            index_name: Name of the index to use.
+            auth_token: Optional authentication token.
+        """
+        self.embedding_dim = embedding_dim
+        self.server_url = server_url.rstrip("/")
+        self.index_name = index_name
+        self.auth_token = auth_token
+        self.text_chunks: List[str] = []
+        self._local_chunks_map = {}
+        self._chunk_counter = 0
+        self._initialize_index()
+
+    def _get_headers(self) -> dict:
+        """Get headers for API requests."""
+        headers = {"Content-Type": "application/json"}
+        if self.auth_token:
+            headers["Authorization"] = self.auth_token
+        return headers
+
+    def _initialize_index(self) -> None:
+        """Create index on Endee server if it doesn't exist."""
+        try:
+            response = requests.get(
+                f"{self.server_url}/api/v1/index/list",
+                headers=self._get_headers(),
+                timeout=10,
+            )
+            if response.status_code == 200:
+                indexes = response.json().get("indexes", [])
+                index_exists = any(
+                    idx.get("name") == self.index_name for idx in indexes
+                )
+
+                if not index_exists:
+                    self._create_index()
+                else:
+                    print(f"Using existing index: {self.index_name}")
+            else:
+                self._create_index()
+        except Exception as e:
+            print(f"Error checking index list: {e}")
+            self._create_index()
+
+    def _create_index(self) -> None:
+        """Create a new index on the Endee server."""
+        config = {
+            "index_name": self.index_name,
+            "dim": self.embedding_dim,
+            "space_type": "cosine",
+            "sparse_model": "None",
+        }
+        try:
+            response = requests.post(
+                f"{self.server_url}/api/v1/index/create",
+                headers=self._get_headers(),
+                json=config,
+                timeout=30,
+            )
+            if response.status_code == 200:
+                print(f"Created Endee index: {self.index_name}")
+            else:
+                print(f"Failed to create index: {response.text}")
+        except Exception as e:
+            print(f"Error creating index: {e}")
+
+    def add_embeddings(self, embeddings: np.ndarray, texts: List[str]) -> None:
+        """
+        Add embeddings and their corresponding text chunks to the database.
+
+        Args:
+            embeddings: NumPy array of embeddings with shape (n, embedding_dim).
+            texts: List of text strings corresponding to the embeddings.
+        """
+        if embeddings.shape[0] != len(texts):
+            raise ValueError("Number of embeddings must match number of texts")
+
+        vectors = []
+        for i, text in enumerate(texts):
+            vector_id = f"chunk_{self._chunk_counter}"
+            self._local_chunks_map[vector_id] = text
+            self._chunk_counter += 1
+
+            vector = {
+                "id": vector_id,
+                "vector": embeddings[i].tolist(),
+                "meta": json.dumps({"text": text}),
+            }
+            vectors.append(vector)
+
+        try:
+            response = requests.post(
+                f"{self.server_url}/api/v1/index/{self.index_name}/vector/insert",
+                headers=self._get_headers(),
+                json=vectors,
+                timeout=60,
+            )
+            if response.status_code == 200:
+                self.text_chunks.extend(texts)
+                print(f"Added {len(texts)} text chunks to Endee database")
+            else:
+                print(f"Failed to add vectors: {response.text}")
+        except Exception as e:
+            print(f"Error adding vectors: {e}")
+
+    def search(
+        self, query_embedding: np.ndarray, top_k: int = 5
+    ) -> Tuple[List[str], List[float]]:
+        """
+        Search for the most similar text chunks to the query embedding.
+
+        Args:
+            query_embedding: The query embedding as a NumPy array.
+            top_k: Number of top results to return.
+
+        Returns:
+            Tuple of (list of text chunks, list of similarity scores).
+        """
+        query_vector = query_embedding.tolist()
+
+        search_payload = {
+            "vector": query_vector,
+            "k": top_k,
+        }
+
+        try:
+            response = requests.post(
+                f"{self.server_url}/api/v1/index/{self.index_name}/search",
+                headers=self._get_headers(),
+                json=search_payload,
+                timeout=30,
+            )
+
+            if response.status_code == 200:
+                results = response.json()
+                result_texts = []
+                scores = []
+
+                if "results" in results:
+                    for item in results["results"]:
+                        vector_id = item.get("id", "")
+                        text = self._local_chunks_map.get(vector_id, "")
+                        if text:
+                            result_texts.append(text)
+                            scores.append(item.get("score", 0.0))
+
+                return result_texts, scores
+            else:
+                print(f"Search failed: {response.text}")
+                return [], []
+        except Exception as e:
+            print(f"Error during search: {e}")
+            return [], []
+
+    def get_chunk_count(self) -> int:
+        """Get the number of text chunks in the database."""
+        return len(self.text_chunks)
+
+    def clear(self) -> None:
+        """Clear all data from the vector database."""
+        try:
+            requests.delete(
+                f"{self.server_url}/api/v1/index/{self.index_name}/delete",
+                headers=self._get_headers(),
+                timeout=10,
+            )
+            self._initialize_index()
+            self.text_chunks = []
+            self._local_chunks_map = {}
+            self._chunk_counter = 0
+            print("Endee vector database cleared")
+        except Exception as e:
+            print(f"Error clearing database: {e}")
+
+    def save(self, index_path: str, texts_path: str) -> None:
+        """Save is not applicable for Endee (server-side)."""
+        print("Save not applicable for Endee - data is stored on server")
+
+    def load(self, index_path: str, texts_path: str) -> None:
+        """Load is not applicable for Endee (server-side)."""
+        print("Load not applicable for Endee - data is stored on server")
